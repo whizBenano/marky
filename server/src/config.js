@@ -21,6 +21,9 @@ export const config = {
   isProduction,
   port: Number(process.env.PORT || 4000),
   databaseUrl: process.env.DATABASE_URL || 'postgres://localhost:5432/marky',
+  // Set DATABASE_SSL=true when connecting over a public URL that requires SSL.
+  // Railway's private network (postgres.railway.internal) does not need it.
+  databaseSsl: process.env.DATABASE_SSL === 'true',
   jwtSecret,
   jwtExpiresIn: '7d',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',

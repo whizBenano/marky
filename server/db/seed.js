@@ -62,6 +62,9 @@ try {
 
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@marky.local';
   const adminPassword = process.env.ADMIN_PASSWORD || 'ChangeMe123!';
+  if (process.env.NODE_ENV === 'production' && (!process.env.ADMIN_PASSWORD || adminPassword === 'ChangeMe123!')) {
+    throw new Error('Set a strong ADMIN_PASSWORD (not the default) before seeding in production.');
+  }
   const { rowCount } = await client.query(
     `INSERT INTO users (full_name, email, phone, password_hash, role)
      SELECT 'Marky Admin', $1, '0000000000', $2, 'admin'

@@ -88,11 +88,55 @@ Both the browser return and the webhook are checked with Paystack's API, and the
 ## Production
 
 ```bash
-npm run build                          # builds client/dist
-NODE_ENV=production npm start --prefix server
+npm run build      # installs server + client dependencies and builds client/dist
+npm start          # creates/updates the tables, then starts the server
 ```
 
-When `client/dist` exists, the Express server also serves the app itself, so one Node process on one port runs the whole site. Put it behind HTTPS (e.g. nginx or Caddy) and set `CLIENT_URL` to the public URL.
+When `client/dist` exists, the Express server also serves the app, so one Node process on one port runs the whole site. In production the server refuses to start without `JWT_SECRET`, or with `PAYMENT_MODE=mock`.
+
+### Deploying to Railway
+
+Railway runs `npm install`, `npm run build` and `npm start` from the repo root, so no Railway config file is needed. The tables are created or updated on every start; that's safe because the schema can be applied repeatedly.
+
+1. **Push this repo to GitHub.**
+2. On railway.com: **New Project → Deploy from GitHub repo** and pick the repo.
+3. In the project: **+ Create → Database → PostgreSQL**.
+4. On the **app service → Variables**, add:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | a reference to the Postgres service's `DATABASE_URL` (*Add Reference*, which gives `${{Postgres.DATABASE_URL}}`) |
+   | `NODE_ENV` | `production` |
+   | `JWT_SECRET` | a long random string: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+   | `PAYMENT_MODE` | `paystack` |
+   | `PAYSTACK_SECRET_KEY` | `sk_test_…` while testing (no real charges), `sk_live_…` to go live |
+   | `CLIENT_URL` | your public URL from step 5, e.g. `https://marky-production.up.railway.app` |
+   | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | the first admin login (only needed for a fresh database) |
+
+5. **App service → Settings → Networking → Generate Domain**, then put that URL in `CLIENT_URL`. Optionally set **Healthcheck Path** to `/api/health`.
+6. Deploy, and open the URL. The app will be running with empty tables.
+7. **Fill the database**, using one of the two options in the next section.
+8. **Paystack dashboard:** set the webhook URL to `https://<your-domain>/api/payments/webhook/paystack`.
+
+### Filling the Railway database
+
+Both options connect from your computer, so first turn on **Postgres service → Settings → Networking → Public Networking**. Then copy `DATABASE_PUBLIC_URL` from the Postgres service's Variables tab. Turn public networking **off** again when you're done.
+
+**Option A: start fresh** (catalog plus one admin; recommended for going live):
+
+```bash
+DATABASE_URL="<DATABASE_PUBLIC_URL>" DATABASE_SSL=true \
+ADMIN_EMAIL="you@yourcompany.com" ADMIN_PASSWORD="<a strong password>" \
+npm run db:seed --prefix server
+```
+
+**Option B: copy everything from your local database** (products and prices you've edited, users, installers, orders):
+
+```bash
+scripts/copy-db-to-railway.sh "<local DATABASE_URL from server/.env>" "<DATABASE_PUBLIC_URL>"
+```
+
+This copies data only, in one transaction. It refuses to run if the Railway database already has users or products, so it can't overwrite live data. Your local logins come across too, including test accounts and test orders, and the admin password you used locally. Change that password straight away.
 
 ## Project layout
 
